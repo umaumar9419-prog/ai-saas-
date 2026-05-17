@@ -1,0 +1,59 @@
+version: '3.8'
+
+services:
+  # Redis for Queues (BullMQ / Celery)
+  redis:
+    image: redis:alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - internal_network
+
+  # Main API (Node.js)
+  backend-api:
+    build:
+      context: ./backend-api
+      dockerfile: Dockerfile
+    ports:
+      - "3001:3001"
+    environment:
+      - PORT=3001
+      - REDIS_URL=redis://redis:6379
+      - SUPABASE_URL=${SUPABASE_URL}
+      - SUPABASE_KEY=${SUPABASE_KEY}
+      - SENDGRID_API_KEY=${SENDGRID_API_KEY}
+      - MAILGUN_API_KEY=${MAILGUN_API_KEY}
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - AI_WORKER_URL=http://ai-workers:8000
+    depends_on:
+      - redis
+    networks:
+      - internal_network
+
+  # AI Orchestration & Workers (Python)
+  ai-workers:
+    build:
+      context: ./ai-workers
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      - REDIS_URL=redis://redis:6379
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - BRIGHTDATA_PROXY_URL=${BRIGHTDATA_PROXY_URL}
+      - APIFY_TOKEN=${APIFY_TOKEN}
+    depends_on:
+      - redis
+    networks:
+      - internal_network
+
+volumes:
+  redis_data:
+
+networks:
+  internal_network:
+    driver: bridge
